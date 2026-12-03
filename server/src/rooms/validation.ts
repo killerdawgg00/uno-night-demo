@@ -1,10 +1,14 @@
 import { z } from 'zod';
-import { CHAT_MAX, NAME_MAX, REACTIONS, ROOM_CODE_LENGTH, type ClientEventName } from '@uno/shared';
+import { CHAT_MAX, LABEL_MAX, NAME_MAX, REACTIONS, ROOM_CODE_LENGTH, type ClientEventName } from '@uno/shared';
 
 const name = z
   .string()
   .transform((s) => s.replace(/[\u0000-\u001f\u007f]/g, '').trim())
   .pipe(z.string().min(1, 'Enter a name').max(NAME_MAX, `Names are at most ${NAME_MAX} characters`));
+const label = z
+  .string()
+  .transform((s) => s.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim())
+  .pipe(z.string().min(1, 'Give the table a name').max(LABEL_MAX, `Table names are at most ${LABEL_MAX} characters`));
 const code = z
   .string()
   .transform((s) => s.trim().toUpperCase())
@@ -27,7 +31,8 @@ export const settingsSchema = z
   .strict();
 
 export const schemas = {
-  'room:create': z.object({ name }),
+  'room:create': z.object({ name, label: label.optional() }),
+  'room:label': z.object({ label }),
   'room:join': z.object({ code, name }),
   'room:rejoin': z.object({ code, playerId: id, token: z.string().min(1).max(128) }),
   'room:leave': empty,

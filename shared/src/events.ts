@@ -12,7 +12,8 @@ import type {
 
 /** Client → server. Every payload is validated with zod on the server. */
 export interface ClientToServerEvents {
-  'room:create': (p: { name: string }) => void;
+  'room:create': (p: { name: string; label?: string }) => void;
+  'room:label': (p: { label: string }) => void;
   'room:join': (p: { code: string; name: string }) => void;
   'room:rejoin': (p: { code: string; playerId: string; token: string }) => void;
   'room:leave': () => void;
@@ -46,6 +47,10 @@ export interface ServerToClientEvents {
   'game:roundOver': (p: RoundResult) => void;
   'game:over': (p: GameOverPayload) => void;
   'chat:message': (p: ChatMessage) => void;
+  /** Sent on join/rejoin: the room's messages so far this round. */
+  'chat:history': (p: ChatMessage[]) => void;
+  /** The round ended: everyone's chat is wiped. */
+  'chat:cleared': () => void;
   'react:show': (p: { from: string; emoji: string }) => void;
 }
 
@@ -54,6 +59,7 @@ export type ServerEventName = keyof ServerToClientEvents;
 
 export const CLIENT_EVENTS = [
   'room:create',
+  'room:label',
   'room:join',
   'room:rejoin',
   'room:leave',

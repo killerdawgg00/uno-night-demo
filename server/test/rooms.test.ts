@@ -90,6 +90,44 @@ describe('rooms over Socket.IO', () => {
     expect((await thiefErr).code).toBe('SESSION_INVALID');
   });
 
+  it('names tables, previews them by code, and gives late joiners the chat so far', async () => {
+    const host = await connect();
+    const created = next(host, 'room:update');
+    host.emit('room:create', { name: 'Ama' });
+    const first = await created;
+    expect(first.label).toBe("Ama's table");
+
+    const renamed = next(host, 'room:update', (u: RoomUpdate) => u.label === 'Friday Uno');
+    host.emit('room:label', { label: '  Friday   Uno ' });
+    await renamed;
+
+    const res = await fetch(`${url}/api/rooms/${first.code.toLowerCase()}`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ code: first.code, label: 'Friday Uno', players: 1, maxPlayers: 5, inGame: false });
+    expect((await fetch(`${url}/api/rooms/ZZZZ`)).status).toBe(404);
+
+    const echoed = next(host, 'chat:message');
+    host.emit('chat:send', { text: 'hi all' });
+    await echoed;
+
+    const guest = await connect();
+    const history = next(guest, 'chat:history');
+    guest.emit('room:join', { code: first.code, name: 'Kofi' });
+    expect((await history).map((m) => m.text)).toEqual(['hi all']);
+
+    // Only the host can rename.
+    const err = next(guest, 'game:error');
+    guest.emit('room:label', { label: 'Mine now' });
+    expect((await err).code).toBe('NOT_HOST');
+  });
+
+  it('can name the table when creating it', async () => {
+    const c = await connect();
+    const u = next(c, 'room:update');
+    c.emit('room:create', { name: 'Esi', label: 'Sunday cards' });
+    expect((await u).label).toBe('Sunday cards');
+  });
+
   it('rejects invalid payloads', async () => {
     const c = await connect();
     const err = next(c, 'game:error');
@@ -102,8 +140,9 @@ describe('rooms over Socket.IO', () => {
 
   it('bots play a full round against a human who keeps timing out via draw', async () => {
     const host = await connect();
+    const joined = next(host, 'room:joined');
     host.emit('room:create', { name: 'Solo' });
-    await next(host, 'room:joined');
+    const session = await joined;
     host.emit('room:addBot');
     await next(host, 'room:update', (u: RoomUpdate) => u.players.length === 2);
     host.emit('room:settings', { targetScore: 0 });
@@ -120,9 +159,24 @@ describe('rooms over Socket.IO', () => {
         else host.emit('game:draw');
       }
     });
+    const chatted = next(host, 'chat:message');
+    const cleared = next(host, 'chat:cleared');
+    const roundOver = next(host, 'game:roundOver');
     const over = next(host, 'game:over');
     host.emit('game:start');
+    host.emit('chat:send', { text: 'good luck' });
+    await chatted;
+    const round = await roundOver;
+    await cleared;
+    const loser = Object.keys(round.points)[0];
+    expect(round.hands[loser].length).toBeGreaterThan(0);
     const result = await over;
     expect(Object.keys(result.scores)).toHaveLength(2);
+
+    // Reconnecting after the round: the old messages are gone.
+    const again = await connect();
+    const history = next(again, 'chat:history');
+    again.emit('room:rejoin', { code: session.roomCode, playerId: session.playerId, token: session.token });
+    expect(await history).toEqual([]);
   }, 30_000);
 });

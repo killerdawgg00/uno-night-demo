@@ -1,0 +1,38 @@
+# Fly.io config for Uno Nights.
+# Games live in server memory, so this app must run as ONE always-on machine:
+#   - deploy with `fly deploy --ha=false` (Fly otherwise starts 2 machines)
+#   - never auto-stop (a stopped machine loses every room)
+# `app` and `primary_region` are filled in by `fly launch`.
+
+app = "uno-night-demo"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "3001"
+  NODE_ENV = "production"
+
+[http_service]
+  internal_port = 3001
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 500
+    hard_limit = 800
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    timeout = "5s"
+    method = "GET"
+    path = "/healthz"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

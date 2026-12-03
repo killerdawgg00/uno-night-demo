@@ -23,6 +23,7 @@ export interface EngineGame {
 export interface RoundEnd {
   winnerId: string;
   points: Record<string, number>;
+  hands: Record<string, Card[]>;
   gained: number;
 }
 
@@ -189,13 +190,15 @@ function endRound(ctx: Ctx, winnerIdx: number) {
   s.pendingDrawType = null;
   s.turnSeq++;
   const points: Record<string, number> = {};
+  const hands: Record<string, Card[]> = {};
   let gained = 0;
   for (const p of g.players) {
     if (p.id === winner.id) continue;
     points[p.id] = handPoints(p.hand);
+    hands[p.id] = [...p.hand];
     gained += points[p.id];
   }
-  ctx.roundEnd = { winnerId: winner.id, points, gained };
+  ctx.roundEnd = { winnerId: winner.id, points, hands, gained };
   emit(ctx, { type: 'roundOver', actorId: winner.id, amount: gained });
 }
 

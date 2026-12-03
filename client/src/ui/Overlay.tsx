@@ -1,8 +1,9 @@
 import { useShallow } from 'zustand/react/shallow';
-import { useEffect, useRef, useState } from 'react';
-import { CHAT_MAX, COLOR_HEX, COLORS, REACTIONS, type PlayerView } from '@uno/shared';
+import { useEffect, useState } from 'react';
+import { COLOR_HEX, COLORS, REACTIONS, type PlayerView } from '@uno/shared';
 import { actions } from '../net';
 import { nameOf, serverNow, setPrefs, useStore } from '../store';
+import { ChatThread } from './Chat';
 import RoundOver from './RoundOver';
 import SeatTags from './SeatTags';
 
@@ -21,6 +22,23 @@ export default function Overlay({ is2d }: { is2d: boolean }) {
       <SevenPicker view={view} />
       <ChallengePrompt view={view} />
       {ended && <RoundOver />}
+      <SplashLayer />
+    </div>
+  );
+}
+
+// ───────────────────────── full-screen announcements ─────────────────────────
+
+const SPLASH_FONT = { uno: 'font-logo', turn: 'font-button', start: 'font-name' } as const;
+
+function SplashLayer() {
+  const s = useStore((st) => st.splash);
+  if (!s) return null;
+  return (
+    <div key={s.id} className={`splash splash-${s.kind} absolute inset-0 z-40 flex flex-col items-center justify-center`} role="status">
+      {s.kind === 'uno' && <div className="splash-burst" />}
+      <div className={`splash-text ${SPLASH_FONT[s.kind]}`}>{s.text}</div>
+      {s.sub && <div className="splash-sub font-name">{s.sub}</div>}
     </div>
   );
 }
@@ -45,12 +63,16 @@ function TopBar({ view }: { view: PlayerView }) {
   const mode2d = useStore((s) => s.mode2d);
   const webgl = useStore((s) => s.webgl);
   const left = useCountdown(view.turnDeadline);
+  const label = useStore((s) => s.room?.label ?? '');
   return (
     <div className="pointer-events-auto absolute inset-x-0 top-0 flex items-center justify-between gap-2 px-3 safe-top">
-      <div className="rounded-lg bg-black/50 px-2.5 py-1 font-mono text-sm font-bold tracking-widest backdrop-blur">{view.roomCode}</div>
+      <div className="flex min-w-0 max-w-[40%] items-baseline gap-1.5 rounded-lg bg-black/50 px-2.5 py-1 backdrop-blur">
+        <span className="truncate text-sm font-semibold">{label}</span>
+        <span className="shrink-0 font-mono text-[0.7rem] font-bold tracking-widest text-white/50">{view.roomCode}</span>
+      </div>
       <div className="flex items-center gap-2">
         {view.settings.targetScore > 0 && (
-          <div className="rounded-lg bg-black/50 px-2 py-1 text-xs backdrop-blur">
+          <div className="font-name rounded-lg bg-black/50 px-2 py-1 text-sm font-semibold backdrop-blur">
             Round {view.roundNumber} · {view.you.score}/{view.settings.targetScore}
           </div>
         )}
@@ -151,7 +173,7 @@ function ActionColumn({ view }: { view: PlayerView }) {
       <button
         onClick={actions.uno}
         disabled={!canCallUno}
-        className={`h-20 w-20 rounded-full border-4 border-white bg-gradient-to-br from-red-500 to-red-700 text-xl font-black italic shadow-2xl transition active:scale-90 disabled:opacity-35 ${
+        className={`h-20 w-20 rounded-full border-4 border-white bg-gradient-to-br from-red-500 to-red-700 font-logo text-lg shadow-2xl transition active:scale-90 disabled:opacity-35 ${
           pulse ? 'animate-uno' : ''
         } ${view.you.calledUno ? 'ring-4 ring-emerald-400' : ''}`}
       >
@@ -205,43 +227,7 @@ function SocialColumn() {
 }
 
 function ChatPanel() {
-  const chat = useStore((s) => s.chat);
-  const me = useStore((s) => s.session?.playerId);
-  const [text, setText] = useState('');
-  const listRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
-  }, [chat]);
-  return (
-    <div className="animate-pop-in w-72 max-w-[80vw] rounded-2xl bg-black/75 p-2 backdrop-blur">
-      <div ref={listRef} className="mb-2 max-h-40 space-y-1 overflow-y-auto text-sm">
-        {chat.length === 0 && <div className="text-white/40">Say hi 👋</div>}
-        {chat.map((m, i) => (
-          <div key={i}>
-            <span className={`font-semibold ${m.from === me ? 'text-amber-300' : 'text-sky-300'}`}>{m.name}:</span> <span className="break-words">{m.text}</span>
-          </div>
-        ))}
-      </div>
-      <form
-        className="flex gap-1"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const t = text.trim();
-          if (t) actions.chat(t);
-          setText('');
-        }}
-      >
-        <input
-          value={text}
-          maxLength={CHAT_MAX}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Message…"
-          className="min-w-0 flex-1 rounded-lg bg-white/10 px-2 py-1.5 text-sm outline-none"
-        />
-        <button className="rounded-lg bg-amber-400 px-3 text-sm font-bold text-black">Send</button>
-      </form>
-    </div>
-  );
+  return <ChatThread className="animate-pop-in w-72 max-w-[80vw] rounded-2xl bg-black/75 p-2.5 backdrop-blur" />;
 }
 
 /** Badges/reactions targeting me (my seat is under the hand, so show them in HTML). */
@@ -260,8 +246,8 @@ function MyFx() {
         {badges.map((b) => (
           <div
             key={b.id}
-            className={`animate-badge absolute -left-10 bottom-0 w-20 rounded-full py-1 text-center text-2xl font-black shadow-xl ${
-              b.kind === 'uno' ? 'bg-amber-400 text-black' : b.kind === 'skip' ? 'bg-zinc-900 text-red-400' : 'bg-red-600'
+            className={`animate-badge absolute -left-12 bottom-0 w-24 rounded-full py-1 text-center text-2xl font-black shadow-xl ${
+              b.kind === 'uno' ? 'font-logo bg-amber-400 text-black' : b.kind === 'skip' ? 'bg-zinc-900 text-red-400' : 'bg-red-600'
             }`}
           >
             {b.text}
@@ -323,8 +309,8 @@ function SevenPicker({ view }: { view: PlayerView }) {
             onClick={() => actions.chooseSwapTarget(o.id)}
             className="flex w-full items-center justify-between rounded-xl bg-white/10 px-4 py-3 font-semibold active:scale-95 hover:bg-white/20"
           >
-            <span>{o.name}</span>
-            <span className="rounded-full bg-white/15 px-2 text-sm">{o.cardCount} cards</span>
+            <span className="font-name text-lg font-bold">{o.name}</span>
+            <span className="font-name rounded-full bg-white/15 px-2 text-sm">{o.cardCount} cards</span>
           </button>
         ))}
       </div>

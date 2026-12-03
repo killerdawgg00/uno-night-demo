@@ -2,7 +2,7 @@ import { describeCard, type Card, type Color, type GameEvent, type PlayerView } 
 import { socket } from './lib/socket';
 import { saveSession, saveName } from './lib/session';
 import { playSound } from './lib/audio';
-import { addFlights, badge, floatReaction, nameOf, toast, useStore } from './store';
+import { addFlights, badge, floatReaction, nameOf, showSplash, toast, useStore } from './store';
 
 const set = useStore.setState;
 const get = useStore.getState;
@@ -52,8 +52,11 @@ export function initNet() {
     if (pendingSeven && !view.playableCardIds.includes(pendingSeven) && !view.jumpInCardIds.includes(pendingSeven)) patch.pendingSeven = null;
     set(patch);
     const myTurnNow = view.actorId === view.you.id;
-    const myTurnBefore = prev?.actorId === prev?.you.id;
-    if (myTurnNow && !myTurnBefore && view.phase === 'playing') playSound('turn');
+    const myTurnBefore = !!prev && prev.phase === 'playing' && prev.actorId === prev.you.id;
+    if (myTurnNow && !myTurnBefore && view.phase === 'playing') {
+      playSound('turn');
+      showSplash('turn', 'Your turn');
+    }
   });
 
   socket.on('game:event', (ev) => queueEvent(ev));
@@ -69,14 +72,17 @@ export function initNet() {
   });
 
   socket.on('game:roundOver', (result) => {
-    set({ roundResult: result, confettiAt: Date.now() });
+    set({ roundResult: result });
     playSound('win');
   });
-  socket.on('game:over', (payload) => set({ gameOver: payload }));
+  socket.on('game:over', (payload) => set({ gameOver: payload, confettiAt: Date.now() }));
 
   socket.on('chat:message', (msg) => {
-    set((s) => ({ chat: [...s.chat.slice(-49), msg], unreadChat: s.chatOpen ? 0 : s.unreadChat + 1 }));
+    // In the lobby the chat is always on screen, so nothing is "unread".
+    set((s) => ({ chat: [...s.chat.slice(-49), msg], unreadChat: s.chatOpen || !s.view ? 0 : s.unreadChat + 1 }));
   });
+  socket.on('chat:history', (msgs) => set({ chat: msgs, unreadChat: 0 }));
+  socket.on('chat:cleared', () => set({ chat: [], unreadChat: 0 }));
   socket.on('react:show', ({ from, emoji }) => floatReaction(from, emoji));
 
   socket.on('room:kicked', ({ reason }) => {
@@ -107,6 +113,8 @@ function applyEventSideEffects(ev: GameEvent) {
   switch (ev.type) {
     case 'deal': {
       set({ dealAt: Date.now() });
+      const v = get().view;
+      showSplash('start', "Let's Play!", v && v.phase === 'roundOver' ? `Round ${v.roundNumber + 1}` : undefined);
       playSound('shuffle');
       const ids = get().room?.players.map((p) => p.id) ?? [];
       const n = ids.length;
@@ -140,7 +148,10 @@ function applyEventSideEffects(ev: GameEvent) {
       if (ev.targetId) badge(ev.targetId, '+2', 'draw');
       break;
     case 'uno':
-      if (ev.actorId) badge(ev.actorId, 'UNO!', 'uno');
+      if (ev.actorId) {
+        badge(ev.actorId, 'UNO!', 'uno');
+        showSplash('uno', 'UNO!', ev.actorId === me ? 'You called it!' : `${nameOf(ev.actorId)} called it!`);
+      }
       playSound('uno');
       break;
     case 'swap':
@@ -218,8 +229,7 @@ function flushEvents() {
         if (ev.actorId !== me) toast(`${who(ev.actorId)} passed`);
         break;
       case 'uno':
-        flush();
-        toast(`${who(ev.actorId)} called UNO!`, 'good');
+        flush(); // announced by the full-screen splash instead of a toast
         break;
       case 'caught':
         flush();
@@ -254,11 +264,12 @@ function flushEvents() {
 // ───────────────────────── intents ─────────────────────────
 
 export const actions = {
-  create(name: string) {
+  create(name: string, label?: string) {
     saveName(name);
     set({ name });
-    socket.emit('room:create', { name });
+    socket.emit('room:create', label ? { name, label } : { name });
   },
+  setLabel: (label: string) => socket.emit('room:label', { label }),
   join(code: string, name: string) {
     saveName(name);
     set({ name });

@@ -13,6 +13,7 @@ export function publicRoom(room: Room): RoomUpdate {
   }));
   return {
     code: room.code,
+    label: room.label,
     players,
     hostId: room.hostId,
     settings: room.settings,

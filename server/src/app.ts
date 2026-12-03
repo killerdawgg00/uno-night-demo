@@ -5,6 +5,7 @@ import path from 'node:path';
 import { Server } from 'socket.io';
 import { RoomManager, type ManagerOptions } from './rooms/manager';
 import type { IoServer } from './rooms/types';
+import { MAX_PLAYERS, ROOM_CODE_LENGTH, type RoomPreview } from '@uno/shared';
 
 export function createApp(opts: { clientDist?: string; manager?: ManagerOptions } = {}) {
   const app = express();
@@ -20,6 +21,23 @@ export function createApp(opts: { clientDist?: string; manager?: ManagerOptions 
 
   app.get('/healthz', (_req, res) => {
     res.json({ ok: true, rooms: manager.store.all().length });
+  });
+
+  // What a join link shows before joining: the table's name and how full it is.
+  const codeRe = new RegExp(`^[A-Za-z0-9]{${ROOM_CODE_LENGTH}}$`);
+  app.get('/api/rooms/:code', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const code = req.params.code;
+    const room = codeRe.test(code) ? manager.store.get(code.toUpperCase()) : undefined;
+    if (!room) return void res.status(404).json({ error: 'ROOM_NOT_FOUND' });
+    const preview: RoomPreview = {
+      code: room.code,
+      label: room.label,
+      players: room.players.length,
+      maxPlayers: MAX_PLAYERS,
+      inGame: !!room.game,
+    };
+    res.json(preview);
   });
 
   const dist = opts.clientDist;

@@ -9,7 +9,7 @@ const port = Number(process.env.PORT ?? 3001);
 
 const { httpServer, manager } = createApp({ clientDist });
 httpServer.listen(port, () => {
-  console.log(`Uno Night server listening on http://localhost:${port}`);
+  console.log(`Uno Nights server listening on http://localhost:${port}`);
 });
 
 const shutdown = () => {

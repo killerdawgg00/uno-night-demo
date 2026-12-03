@@ -34,14 +34,14 @@ function NameTag({ opp, active, seatId }: { opp: OpponentView; active: boolean; 
         <div
           key={b.id}
           className={`animate-badge absolute -top-10 rounded-full px-3 py-0.5 text-xl font-black shadow-lg ${
-            b.kind === 'uno' ? 'bg-amber-400 text-black' : b.kind === 'skip' ? 'bg-zinc-900 text-red-400' : 'bg-red-600 text-white'
+            b.kind === 'uno' ? 'font-logo bg-amber-400 text-black' : b.kind === 'skip' ? 'bg-zinc-900 text-red-400' : 'bg-red-600 text-white'
           }`}
         >
           {b.text}
         </div>
       ))}
       <div
-        className={`${shaking ? 'animate-shake' : ''} flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold shadow-lg backdrop-blur ${
+        className={`${shaking ? 'animate-shake' : ''} flex items-center gap-1.5 whitespace-nowrap font-name rounded-full px-2.5 py-1 text-sm font-bold leading-tight shadow-lg backdrop-blur ${
           active ? 'bg-amber-400 text-black ring-2 ring-amber-200' : 'bg-black/60 text-white'
         }`}
       >
@@ -51,7 +51,7 @@ function NameTag({ opp, active, seatId }: { opp: OpponentView; active: boolean; 
           {(opp.isBot || opp.botControlled) && ' 🤖'}
         </span>
         <span className={`rounded-full px-1.5 ${active ? 'bg-black/20' : 'bg-white/15'}`}>{opp.cardCount}</span>
-        {opp.calledUno && opp.cardCount === 1 && <span className="rounded bg-red-600 px-1 text-[10px] font-black text-white">UNO!</span>}
+        {opp.calledUno && opp.cardCount === 1 && <span className="font-logo rounded bg-red-600 px-1 text-[10px] text-white">UNO!</span>}
       </div>
     </div>
   );

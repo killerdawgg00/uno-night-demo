@@ -1,4 +1,4 @@
-# Uno Night
+# Uno Nights
 
 Real-time multiplayer card game for 2–5 players, built mainly for phones. One player creates a room and shares the code or link, the others join, and everyone plays on a 3D table (three.js through React Three Fiber). There is also a simple 2D mode.
 

@@ -55,19 +55,19 @@ function OpponentChip({ opp, active }: { opp: OpponentView; active: boolean }) {
         </div>
       ))}
       {badges.map((b) => (
-        <div key={b.id} className="animate-badge absolute -top-7 left-1/2 -ml-6 w-12 rounded-full bg-red-600 text-center font-black text-white">
+        <div key={b.id} className={`animate-badge absolute -top-7 left-1/2 -ml-8 w-16 rounded-full text-center font-black ${b.kind === 'uno' ? 'font-logo bg-amber-400 text-black' : 'bg-red-600 text-white'}`}>
           {b.text}
         </div>
       ))}
-      <div className="flex items-center gap-1.5 font-semibold">
+      <div className="font-name flex items-center gap-1.5 text-base font-bold leading-tight">
         <span className={`h-2 w-2 rounded-full ${opp.connected && !opp.botControlled ? 'bg-emerald-400' : 'bg-zinc-500'}`} />
         <span className="max-w-[7rem] truncate">{opp.name}</span>
         {(opp.isBot || opp.botControlled) && '🤖'}
       </div>
       <div className="mt-1 flex items-center gap-1">
         <span className="text-lg">🂠</span>
-        <span className="font-bold">{opp.cardCount}</span>
-        {opp.calledUno && opp.cardCount === 1 && <span className="ml-1 rounded bg-red-600 px-1 text-[10px] font-black text-white">UNO!</span>}
+        <span className="font-name text-base font-bold">{opp.cardCount}</span>
+        {opp.calledUno && opp.cardCount === 1 && <span className="font-logo ml-1 rounded bg-red-600 px-1 text-[10px] text-white">UNO!</span>}
       </div>
     </div>
   );
@@ -85,7 +85,7 @@ function MyBadges() {
         </div>
       ))}
       {badges.map((b) => (
-        <div key={b.id} className="animate-badge absolute rounded-full bg-red-600 px-3 text-xl font-black">
+        <div key={b.id} className={`animate-badge absolute rounded-full px-3 text-xl font-black ${b.kind === 'uno' ? 'font-logo bg-amber-400 text-black' : 'bg-red-600'}`}>
           {b.text}
         </div>
       ))}

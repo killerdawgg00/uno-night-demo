@@ -387,7 +387,8 @@ describe('round end', () => {
     if (!res.ok) return;
     g = res.game;
     expect(g.state.phase).toBe('roundOver');
-    expect(res.roundEnd).toEqual({ winnerId: 'p0', points: { p1: 79, p2: 3 }, gained: 82 });
+    expect(res.roundEnd).toMatchObject({ winnerId: 'p0', points: { p1: 79, p2: 3 }, gained: 82 });
+    expect(res.ok && Object.keys(res.roundEnd!.hands).sort()).toEqual(['p1', 'p2']);
   });
 
   it('a final Draw Two still makes the next player draw first', () => {

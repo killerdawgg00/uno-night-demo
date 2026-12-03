@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { a, useSpring } from '@react-spring/three';
 import { useFrame, useThree } from '@react-three/fiber';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { COLOR_HEX, COLORS } from '@uno/shared';
 import { removeFlight, serverNow, useStore, type Flight } from '../store';
 import { BACK_INDEX, cardMaterials, faceGeometry } from './atlas';
@@ -50,14 +51,88 @@ export function DirectionRing() {
 
 // ───────────────────────── turn highlight ─────────────────────────
 
+const PUCK_R = 0.8;
+const PUCK_H = 0.07;
+
+/** Top face: warm radial gradient with fine machined grooves. */
+function puckTopTexture() {
+  const n = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = n;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(n * 0.42, n * 0.38, 0, n / 2, n / 2, n / 2);
+  g.addColorStop(0, '#ffe46b');
+  g.addColorStop(0.4, '#ffc61a');
+  g.addColorStop(0.85, '#e8960a');
+  g.addColorStop(1, '#a35d00');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, n, n);
+  ctx.globalAlpha = 0.07;
+  for (let r = 6; r < n / 2; r += 5) {
+    ctx.strokeStyle = r % 10 ? '#7a4a00' : '#ffffff';
+    ctx.beginPath();
+    ctx.arc(n / 2, n / 2, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/** Soft additive glow under the puck. */
+function glowTexture() {
+  const n = 128;
+  const c = document.createElement('canvas');
+  c.width = c.height = n;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(n / 2, n / 2, n * 0.3, n / 2, n / 2, n / 2);
+  g.addColorStop(0, 'rgba(255,190,40,0.55)');
+  g.addColorStop(0.4, 'rgba(255,160,20,0.2)');
+  g.addColorStop(1, 'rgba(255,150,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, n, n);
+  return new THREE.CanvasTexture(c);
+}
+
+/** Small studio environment map, used only for the puck's reflections (no network fetch). */
+let envCache: { gl: THREE.WebGLRenderer; tex: THREE.Texture } | null = null;
+function useStudioEnv() {
+  const gl = useThree((st) => st.gl);
+  return useMemo(() => {
+    if (envCache?.gl !== gl) {
+      const pm = new THREE.PMREMGenerator(gl);
+      envCache = { gl, tex: pm.fromScene(new RoomEnvironment(), 0.04).texture };
+      pm.dispose();
+    }
+    return envCache.tex;
+  }, [gl]);
+}
+
+/** Glossy gold puck under the active player, with the turn timer running round its top. */
 export function TurnHighlight() {
   const view = useStore((s) => s.view)!;
-  const { seats } = useLayout();
+  const { seats, layout } = useLayout();
   const invalidate = useThree((s) => s.invalidate);
-  const seat = seats.get(view.actorId ?? view.turnPlayerId);
+  const actorId = view.actorId ?? view.turnPlayerId;
+  const seat = seats.get(actorId);
   const deadline = view.turnDeadline;
   const [frac, setFrac] = useState(1);
   const total = view.settings.turnTimerSec ? view.settings.turnTimerSec * 1000 : 30_000;
+  const env = useStudioEnv();
+  const top = useMemo(puckTopTexture, []);
+  const glow = useMemo(glowTexture, []);
+  const mats = useMemo(
+    () => ({
+      side: new THREE.MeshPhysicalMaterial({ color: '#d99a10', metalness: 0.8, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.06, envMap: env, envMapIntensity: 0.8 }),
+      top: new THREE.MeshPhysicalMaterial({ map: top, metalness: 0.1, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.03, envMap: env, envMapIntensity: 0.35 }),
+      rim: new THREE.MeshPhysicalMaterial({ color: '#ffd45c', metalness: 1, roughness: 0.15, clearcoat: 1, envMap: env, envMapIntensity: 1.1 }),
+    }),
+    [env, top],
+  );
+
+  useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
 
   useEffect(() => {
     if (!deadline) return;
@@ -70,27 +145,64 @@ export function TurnHighlight() {
     return () => clearInterval(h);
   }, [deadline, total, invalidate]);
 
-  const arc = useMemo(() => new THREE.RingGeometry(0.78, 0.86, 64, 1, Math.PI / 2, Math.max(0.001, frac * Math.PI * 2)), [frac]);
+  const arc = useMemo(() => new THREE.RingGeometry(0.66, 0.74, 96, 1, Math.PI / 2, Math.max(0.001, frac * Math.PI * 2)), [frac]);
   useEffect(() => () => arc.dispose(), [arc]);
 
   if (!seat || view.phase === 'roundOver' || view.phase === 'gameOver') return null;
-  const pos: Vec3 = [seat.pos[0], 0.006, seat.pos[2]];
+  const mine = actorId === view.you.id;
+  // My seat is at the screen's bottom edge under my hand: pull my puck in so it shows in full.
+  const pos: Vec3 = mine ? [0, 0, seat.pos[2] - layout.rz * 0.2] : [seat.pos[0], 0, seat.pos[2]];
+  const surface = PUCK_H + 0.002;
   return (
-    <group position={pos} rotation-x={-Math.PI / 2}>
-      <mesh>
-        <circleGeometry args={[0.75, 48]} />
-        <meshBasicMaterial color="#ffd54a" transparent opacity={0.22} toneMapped={false} />
+    <PuckPop key={actorId} position={pos} size={mine ? 0.82 : 1}>
+      {/* glow on the felt */}
+      <mesh rotation-x={-Math.PI / 2} position-y={0.004}>
+        <planeGeometry args={[PUCK_R * 3, PUCK_R * 3]} />
+        <meshBasicMaterial map={glow} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </mesh>
-      <mesh>
-        <ringGeometry args={[0.66, 0.74, 48]} />
-        <meshBasicMaterial color="#ffd54a" transparent opacity={0.9} toneMapped={false} />
+      {/* body */}
+      <mesh position-y={PUCK_H / 2} material={mats.side}>
+        <cylinderGeometry args={[PUCK_R, PUCK_R + 0.03, PUCK_H, 96, 1, true]} />
       </mesh>
-      {deadline && (
-        <mesh geometry={arc}>
-          <meshBasicMaterial color={frac < 0.25 ? '#ff5252' : '#ffffff'} toneMapped={false} />
+      <mesh rotation-x={-Math.PI / 2} position-y={PUCK_H} material={mats.top}>
+        <circleGeometry args={[PUCK_R, 96]} />
+      </mesh>
+      {/* polished rim */}
+      <mesh rotation-x={-Math.PI / 2} position-y={PUCK_H} material={mats.rim}>
+        <torusGeometry args={[PUCK_R - 0.012, 0.022, 16, 96]} />
+      </mesh>
+      {/* timer track (always a full ring) and the remaining-time arc */}
+      <group rotation-x={-Math.PI / 2} position-y={surface}>
+        <mesh>
+          <ringGeometry args={[0.66, 0.74, 96]} />
+          <meshBasicMaterial color="#6b3d00" transparent opacity={0.45} />
         </mesh>
-      )}
-    </group>
+        <mesh>
+          <ringGeometry args={[0.605, 0.62, 96]} />
+          <meshBasicMaterial color="#fff3c4" transparent opacity={0.55} toneMapped={false} />
+        </mesh>
+        {deadline && (
+          <mesh geometry={arc} position-z={0.001}>
+            <meshBasicMaterial color={frac < 0.25 ? '#ff3b3b' : '#ffffff'} toneMapped={false} />
+          </mesh>
+        )}
+      </group>
+    </PuckPop>
+  );
+}
+
+/** Pops the puck in at its seat each turn (remounted per player via `key`). */
+function PuckPop({ position, size, children }: { position: Vec3; size: number; children: React.ReactNode }) {
+  const { scale } = useSpring({
+    from: { scale: size * 0.4 },
+    to: { scale: size },
+    config: { tension: 320, friction: 16 },
+    onChange: () => kick(60),
+  });
+  return (
+    <a.group position={position} scale={scale}>
+      {children}
+    </a.group>
   );
 }
 

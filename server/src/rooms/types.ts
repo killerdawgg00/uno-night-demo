@@ -1,4 +1,4 @@
-import type { RoundResult, Settings } from '@uno/shared';
+import type { ChatMessage, RoundResult, Settings } from '@uno/shared';
 import type { Server, Socket } from 'socket.io';
 import type { ClientToServerEvents, ServerToClientEvents } from '@uno/shared';
 import type { EngineGame } from '../engine';
@@ -18,6 +18,9 @@ export interface SeatPlayer {
 
 export interface Room {
   code: string;
+  label: string;
+  /** This round's chat; emptied when the round ends. */
+  chat: ChatMessage[];
   hostId: string;
   players: SeatPlayer[];
   settings: Settings;

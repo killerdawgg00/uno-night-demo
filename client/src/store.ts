@@ -20,6 +20,13 @@ export interface Badge {
   text: string;
   kind: 'skip' | 'draw' | 'uno' | 'info';
 }
+/** Big full-screen announcement ("UNO!", "Your turn", "Let's Play!"). */
+export interface Splash {
+  id: number;
+  kind: 'uno' | 'turn' | 'start';
+  text: string;
+  sub?: string;
+}
 export interface FloatingReaction {
   id: number;
   seatId: string;
@@ -61,6 +68,7 @@ interface State {
   webgl: boolean;
   /** Opponent seat positions in screen pixels (3D mode), for HTML name tags. */
   seatScreen: Record<string, { x: number; y: number }>;
+  splash: Splash | null;
 }
 
 let uid = 1;
@@ -97,6 +105,7 @@ export const useStore = create<State>()(() => ({
   mode2d: prefs.mode2d,
   webgl: hasWebGL(),
   seatScreen: {},
+  splash: null,
 }));
 
 const set = useStore.setState;
@@ -112,6 +121,25 @@ export function badge(seatId: string, text: string, kind: Badge['kind'] = 'info'
   const id = nextId();
   set((s) => ({ badges: [...s.badges, { id, seatId, text, kind }] }));
   setTimeout(() => set((s) => ({ badges: s.badges.filter((b) => b.id !== id) })), 1500);
+}
+
+// Splashes play one at a time so "UNO!" → "Your turn" don't overlap.
+const SPLASH_MS: Record<Splash['kind'], number> = { uno: 1500, turn: 1150, start: 1500 };
+const splashQueue: Splash[] = [];
+let splashTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function showSplash(kind: Splash['kind'], text: string, sub?: string) {
+  if (splashQueue.length >= 3) splashQueue.shift(); // never fall far behind the game
+  splashQueue.push({ id: nextId(), kind, text, sub });
+  if (!splashTimer) nextSplash();
+}
+
+function nextSplash() {
+  let next = splashQueue.shift();
+  // A queued "Your turn" is stale if the turn already moved on.
+  while (next?.kind === 'turn' && get().view?.actorId !== get().view?.you.id) next = splashQueue.shift();
+  set({ splash: next ?? null });
+  splashTimer = next ? setTimeout(nextSplash, SPLASH_MS[next.kind]) : undefined;
 }
 
 export function floatReaction(seatId: string, emoji: string) {

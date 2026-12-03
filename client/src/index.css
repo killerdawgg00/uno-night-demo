@@ -1,5 +1,18 @@
 @import 'tailwindcss';
 
+/* Font roles → utilities: font-logo, font-heading, font-button, font-name */
+@theme {
+  --font-logo: 'Bungee', 'Impact', system-ui, sans-serif;
+  --font-heading: 'Lilita One', system-ui, sans-serif;
+  --font-button: 'Fredoka', ui-rounded, system-ui, sans-serif;
+  --font-name: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+}
+
+@layer base {
+  h1, h2, h3 { font-family: var(--font-heading); letter-spacing: 0.01em; }
+  button, select { font-family: var(--font-button); }
+}
+
 :root {
   color-scheme: dark;
   --night: #0d0b1e;
@@ -14,6 +27,8 @@ body,
   color: #f4f1ea;
   font-family: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   overscroll-behavior: none;
+  /* Bungee / Lilita One ship one weight: never fake-bold them. */
+  font-synthesis-weight: none;
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
   user-select: none;
@@ -85,4 +100,234 @@ canvas {
 @keyframes catch-bar {
   from { transform: scaleX(1); }
   to { transform: scaleX(0); }
+}
+
+/* ───────────── Home: glowing lights ───────────── */
+.home {
+  background:
+    radial-gradient(ellipse 120% 60% at 50% 0%, rgba(120, 60, 200, 0.35), transparent 60%),
+    radial-gradient(ellipse 90% 50% at 50% 100%, rgba(255, 60, 110, 0.18), transparent 70%),
+    #0b0918;
+}
+
+/* Bokeh orbs: radial gradients (no CSS blur filter, which is slow on phones). */
+.home-orb {
+  position: absolute;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--c) 55%, transparent) 0%, transparent 68%);
+  opacity: 0.55;
+  animation: orb-drift 18s ease-in-out infinite alternate;
+}
+@keyframes orb-drift {
+  0% { transform: translate(-50%, -50%) scale(1); opacity: 0.35; }
+  50% { opacity: 0.7; }
+  100% { transform: translate(calc(-50% + 30px), calc(-50% - 40px)) scale(1.18); opacity: 0.45; }
+}
+
+/* String-light bulbs */
+.home-bulb {
+  position: absolute;
+  width: 11px;
+  height: 15px;
+  margin: 2px 0 0 -5.5px;
+  border-radius: 50% 50% 45% 45%;
+  background: radial-gradient(circle at 40% 35%, #fff 0 18%, var(--c) 45%);
+  box-shadow: 0 0 6px 2px var(--c), 0 0 22px 6px color-mix(in srgb, var(--c) 55%, transparent);
+  animation: bulb-twinkle 2.2s ease-in-out infinite;
+}
+.home-bulb::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: #3a3550;
+}
+@keyframes bulb-twinkle {
+  0%, 100% { opacity: 1; filter: brightness(1.1); }
+  50% { opacity: 0.45; filter: brightness(0.7); box-shadow: 0 0 3px 1px var(--c); }
+}
+
+/* Neon title */
+.neon-white {
+  color: #fff;
+  text-shadow: 0 0 4px #fff, 0 0 12px rgba(255, 255, 255, 0.6), 0 0 28px #b38cff, 0 0 56px #7c3aed;
+}
+.neon-pink {
+  color: #ffe4f0;
+  text-shadow: 0 0 4px #ffb3d1, 0 0 12px #ff4d8d, 0 0 30px #ff2d75, 0 0 60px #ff2d75;
+}
+.neon-flicker {
+  animation: neon-flicker 5s linear infinite;
+}
+@keyframes neon-flicker {
+  0%, 18%, 22%, 25%, 53%, 57%, 100% { opacity: 1; }
+  20%, 24%, 55% { opacity: 0.25; text-shadow: none; }
+}
+
+/* Floating, glowing hero cards */
+.home-card {
+  transform: rotate(var(--r));
+  filter: drop-shadow(0 0 14px var(--g)) drop-shadow(0 8px 10px rgba(0, 0, 0, 0.5));
+  animation: card-float 4s ease-in-out infinite;
+}
+@keyframes card-float {
+  0%, 100% { transform: rotate(var(--r)) translateY(0); }
+  50% { transform: rotate(var(--r)) translateY(-8px); }
+}
+
+/* Glowing controls */
+.glow-btn {
+  box-shadow: 0 0 18px rgba(255, 170, 40, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  transition: box-shadow 0.2s, transform 0.1s;
+}
+.glow-btn:not(:disabled):hover {
+  box-shadow: 0 0 28px rgba(255, 170, 40, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.glow-outline {
+  border: 1.5px solid rgba(255, 77, 141, 0.8);
+  color: #ffd6e7;
+  background: rgba(255, 45, 117, 0.08);
+  box-shadow: 0 0 14px rgba(255, 45, 117, 0.35), inset 0 0 12px rgba(255, 45, 117, 0.15);
+  text-shadow: 0 0 8px rgba(255, 77, 141, 0.8);
+}
+.glow-input:focus {
+  border-color: rgba(255, 201, 60, 0.8);
+  box-shadow: 0 0 0 1px rgba(255, 201, 60, 0.5), 0 0 18px rgba(255, 201, 60, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-orb, .home-bulb, .neon-flicker, .home-card { animation: none; }
+}
+
+/* ───────────── Full-screen splashes (durations match SPLASH_MS in store.ts) ───────────── */
+.splash { pointer-events: none; overflow: hidden; }
+.splash-text { position: relative; line-height: 1; white-space: nowrap; }
+.splash-sub {
+  position: relative;
+  margin-top: 0.75rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  animation: splash-sub 1.5s ease-out both;
+}
+@keyframes splash-sub {
+  0%, 15% { opacity: 0; transform: translateY(8px); }
+  30%, 80% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+
+/* UNO! — loud: Bungee, red flash, light rays, slam + shake */
+.splash-uno {
+  background: radial-gradient(circle at 50% 50%, rgba(255, 30, 60, 0.55), rgba(120, 0, 20, 0.35) 45%, transparent 75%);
+  animation: uno-flash 1.5s ease-out both, uno-quake 0.4s 0.22s linear;
+}
+.splash-uno .splash-text {
+  font-size: clamp(5rem, 30vw, 12rem);
+  color: #ffd23f;
+  -webkit-text-stroke: 0.04em #c1121f;
+  paint-order: stroke fill;
+  text-shadow: 0.04em 0.05em 0 #7a0010, 0.08em 0.1em 0 rgba(0, 0, 0, 0.55), 0 0 0.35em rgba(255, 60, 90, 0.9);
+  animation: uno-slam 1.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.splash-burst {
+  position: absolute;
+  width: 160vmax;
+  height: 160vmax;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 210, 63, 0.22) 0 8deg, transparent 8deg 20deg);
+  mask-image: radial-gradient(circle, #000 0%, transparent 45%);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 45%);
+  animation: uno-rays 1.5s ease-out both;
+}
+@keyframes uno-flash {
+  0% { opacity: 0; }
+  10% { opacity: 1; }
+  75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes uno-slam {
+  0% { transform: scale(3.2) rotate(-14deg); opacity: 0; }
+  16% { transform: scale(0.88) rotate(-7deg); opacity: 1; }
+  24% { transform: scale(1.08) rotate(-7deg); }
+  32% { transform: scale(1) rotate(-7deg); }
+  78% { transform: scale(1.04) rotate(-7deg); opacity: 1; }
+  100% { transform: scale(1.3) rotate(-7deg); opacity: 0; }
+}
+@keyframes uno-rays {
+  0% { transform: rotate(0deg) scale(0.4); opacity: 0; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: rotate(40deg) scale(1); opacity: 0; }
+}
+@keyframes uno-quake {
+  0%, 100% { translate: 0 0; }
+  20% { translate: -10px 6px; }
+  40% { translate: 9px -7px; }
+  60% { translate: -6px -4px; }
+  80% { translate: 5px 5px; }
+}
+
+/* Your turn — Fredoka, warm glow band */
+.splash-turn {
+  background: linear-gradient(transparent 32%, rgba(0, 0, 0, 0.45) 42%, rgba(0, 0, 0, 0.45) 58%, transparent 68%);
+  animation: uno-flash 1.15s ease-out both;
+}
+.splash-turn .splash-text {
+  font-size: clamp(3rem, 15vw, 5.5rem);
+  font-weight: 700;
+  color: #fff6dc;
+  text-shadow: 0 0 6px #ffd23f, 0 0 22px rgba(255, 170, 40, 0.9), 0 0 48px rgba(255, 120, 20, 0.6);
+  animation: turn-pop 1.15s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+@keyframes turn-pop {
+  0% { transform: translateY(24px) scale(0.7); opacity: 0; }
+  22% { transform: translateY(0) scale(1.06); opacity: 1; }
+  32% { transform: scale(1); }
+  78% { transform: scale(1); opacity: 1; }
+  100% { transform: translateY(-18px) scale(0.96); opacity: 0; }
+}
+
+/* Let's Play! — Baloo 2, plain white, bouncy */
+.splash-start {
+  background: radial-gradient(ellipse at 50% 50%, rgba(20, 10, 40, 0.65), transparent 70%);
+  animation: uno-flash 1.5s ease-out both;
+}
+.splash-start .splash-text {
+  font-size: clamp(3.4rem, 17vw, 6.5rem);
+  font-weight: 800;
+  padding: 0 0.1em;
+  color: #fff;
+  text-shadow: 0 4px 0 rgba(0, 0, 0, 0.45), 0 0 22px rgba(255, 255, 255, 0.3);
+  animation: start-bounce 1.5s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+@keyframes start-bounce {
+  0% { transform: translateY(-60vh) rotate(-6deg); opacity: 0; }
+  25% { transform: translateY(0) rotate(-3deg); opacity: 1; }
+  35% { transform: translateY(-14px) rotate(-3deg); }
+  45% { transform: translateY(0) rotate(-3deg); }
+  80% { transform: rotate(-3deg) scale(1.02); opacity: 1; }
+  100% { transform: rotate(-3deg) scale(1.1); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash, .splash-text, .splash-sub, .splash-burst { animation: uno-flash 1.15s ease-out both !important; }
+}
+
+/* ───────────── Round over sheet ───────────── */
+.ro-backdrop { animation: ro-fade 240ms ease-out both; }
+.ro-sheet { animation: ro-rise 420ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+.ro-card { animation: ro-card 520ms 120ms cubic-bezier(0.23, 1, 0.32, 1) both; transform: rotate(7deg); }
+.ro-row { animation: ro-row 280ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.ro-bar { transform-origin: left; animation: ro-bar 600ms 300ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+@keyframes ro-fade { from { opacity: 0; } }
+@keyframes ro-rise { from { transform: translateY(100%); } }
+@keyframes ro-card { from { opacity: 0; transform: translateY(-10px) rotate(-4deg) scale(0.94); } }
+@keyframes ro-row { from { opacity: 0; transform: translateY(6px); } }
+@keyframes ro-bar { from { transform: scaleX(0.02); } }
+@media (prefers-reduced-motion: reduce) {
+  .ro-sheet, .ro-card, .ro-row, .ro-bar { animation: ro-fade 200ms ease-out both; }
 }

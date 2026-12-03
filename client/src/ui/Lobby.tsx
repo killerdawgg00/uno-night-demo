@@ -1,7 +1,9 @@
-import { MAX_PLAYERS, MIN_PLAYERS, TARGET_SCORE_OPTIONS, TURN_TIMER_OPTIONS, type Settings } from '@uno/shared';
+import { useState } from 'react';
+import { LABEL_MAX, MAX_PLAYERS, MIN_PLAYERS, TARGET_SCORE_OPTIONS, TURN_TIMER_OPTIONS, type Settings } from '@uno/shared';
 import { socket } from '../lib/socket';
 import { actions } from '../net';
 import { toast, useStore } from '../store';
+import { ChatThread } from './Chat';
 
 const TOGGLES: { key: keyof Settings; label: string; hint: string }[] = [
   { key: 'stacking', label: 'Stacking', hint: '+2 on +2, +4 on +4' },
@@ -32,7 +34,7 @@ export default function Lobby() {
   const inviteUrl = `${location.origin}/join/${room.code}`;
 
   const share = async () => {
-    const data = { title: 'Uno Night', text: `Join my Uno Night game! Code: ${room.code}`, url: inviteUrl };
+    const data = { title: room.label, text: `Join "${room.label}" on Uno Nights! Code: ${room.code}`, url: inviteUrl };
     if (navigator.share && matchMedia('(pointer: coarse)').matches) {
       try {
         await navigator.share(data);
@@ -61,8 +63,9 @@ export default function Lobby() {
       </div>
 
       <div className="rounded-2xl bg-white/5 p-5 text-center">
-        <div className="text-sm uppercase tracking-widest text-white/50">Room code</div>
-        <div className="my-1 font-mono text-6xl font-black tracking-[0.25em] text-amber-300">{room.code}</div>
+        <TableName label={room.label} editable={isHost} />
+        <div className="mt-4 text-xs uppercase tracking-widest text-white/45">Room code</div>
+        <div className="my-1 font-mono text-5xl font-black tracking-[0.25em] text-amber-300">{room.code}</div>
         <button onClick={share} className="mt-2 rounded-xl bg-amber-400 px-5 py-2.5 font-bold text-black active:scale-95">
           Copy invite link
         </button>
@@ -71,7 +74,7 @@ export default function Lobby() {
       <section className="rounded-2xl bg-white/5 p-4">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="font-bold">
-            Players <span className="text-white/50">{room.players.length}/{MAX_PLAYERS}</span>
+            Players <span className="font-name text-white/50">{room.players.length}/{MAX_PLAYERS}</span>
           </h2>
           {isHost && room.players.length < MAX_PLAYERS && (
             <button onClick={() => socket.emit('room:addBot')} className="rounded-lg bg-white/10 px-3 py-1 text-sm">
@@ -83,7 +86,7 @@ export default function Lobby() {
           {room.players.map((p) => (
             <li key={p.id} className="flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2">
               <span className={`h-2.5 w-2.5 rounded-full ${p.connected ? 'bg-emerald-400' : 'bg-zinc-500'}`} />
-              <span className="flex-1 truncate font-medium">
+              <span className="font-name flex-1 truncate text-lg font-semibold">
                 {p.name}
                 {p.id === me && <span className="text-white/40"> (you)</span>}
               </span>
@@ -101,6 +104,11 @@ export default function Lobby() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="rounded-2xl bg-white/5 p-4">
+        <h2 className="mb-2 font-bold">Table chat</h2>
+        <ChatThread listClass="max-h-44" />
       </section>
 
       <section className="rounded-2xl bg-white/5 p-4">
@@ -170,5 +178,47 @@ export default function Lobby() {
         <div className="py-3 text-center text-white/60">Waiting for the host to start…</div>
       )}
     </div>
+  );
+}
+
+/** The table's name; the host can tap to rename it. */
+function TableName({ label, editable }: { label: string; editable: boolean }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  if (draft === null) {
+    return (
+      <div className="flex flex-col items-center gap-1">
+        <h1 className="max-w-full break-words text-[1.75rem] leading-tight">{label}</h1>
+        {editable && (
+          <button onClick={() => setDraft(label)} className="text-xs font-medium text-white/45 underline-offset-2 hover:text-white/70 hover:underline">
+            Rename table
+          </button>
+        )}
+      </div>
+    );
+  }
+  const save = () => {
+    const t = draft.replace(/\s+/g, ' ').trim();
+    if (t && t !== label) actions.setLabel(t);
+    setDraft(null);
+  };
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <input
+        autoFocus
+        value={draft}
+        maxLength={LABEL_MAX}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={save}
+        onKeyDown={(e) => e.key === 'Escape' && setDraft(null)}
+        aria-label="Table name"
+        className="font-heading w-full rounded-xl bg-black/30 px-3 py-2 text-center text-2xl outline-none ring-1 ring-amber-300/60"
+      />
+      <p className="mt-1 text-xs text-white/40">Enter to save · Esc to cancel</p>
+    </form>
   );
 }

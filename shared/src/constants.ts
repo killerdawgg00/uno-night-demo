@@ -9,6 +9,10 @@ export const MAX_PLAYERS = 5;
 export const HAND_SIZE = 7;
 export const DECK_SIZE = 108;
 export const NAME_MAX = 16;
+/** Longest table name a host can give their room. */
+export const LABEL_MAX = 28;
+/** Chat messages a room keeps (cleared at the end of every round). */
+export const CHAT_HISTORY = 50;
 export const CHAT_MAX = 120;
 export const UNO_WINDOW_MS = 3000;
 export const DISCONNECT_GRACE_MS = 60_000;

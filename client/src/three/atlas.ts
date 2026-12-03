@@ -252,14 +252,14 @@ function drawBack(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.fillStyle = '#d6336c';
   ctx.fill();
   ctx.restore();
-  ctx.font = `900 30px ${FONT}`;
+  ctx.font = `900 26px ${FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#fff';
   ctx.strokeStyle = 'rgba(0,0,0,0.6)';
   ctx.lineWidth = 5;
-  ctx.strokeText('NIGHT', w / 2, h / 2 + 40);
-  ctx.fillText('NIGHT', w / 2, h / 2 + 40);
+  ctx.strokeText('NIGHTS', w / 2, h / 2 + 40);
+  ctx.fillText('NIGHTS', w / 2, h / 2 + 40);
   ctx.restore();
 }
 

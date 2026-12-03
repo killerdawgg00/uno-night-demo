@@ -1,5 +1,6 @@
 import { customAlphabet, nanoid } from 'nanoid';
 import {
+  CHAT_HISTORY,
   DEFAULT_SETTINGS,
   DISCONNECT_GRACE_MS,
   EMPTY_ROOM_TTL_MS,
@@ -104,7 +105,8 @@ export class RoomManager {
       });
     };
 
-    on('room:create', ({ name }) => this.createRoom(socket, name));
+    on('room:create', ({ name, label }) => this.createRoom(socket, name, label));
+    on('room:label', ({ label }) => this.setLabel(socket, label));
     on('room:join', ({ code, name }) => this.joinRoom(socket, code, name));
     on('room:rejoin', (p) => this.rejoin(socket, p.code, p.playerId, p.token));
     on('room:leave', () => this.detach(socket));
@@ -125,7 +127,11 @@ export class RoomManager {
     on('game:jumpIn', ({ cardId }) => this.gameAction(socket, (id) => ({ type: 'jumpIn', playerId: id, cardId })));
     on('chat:send', ({ text }) => {
       const c = this.ctx(socket);
-      if (c) this.io.to(c.room.code).emit('chat:message', { from: c.player.id, name: c.player.name, text, at: this.now() });
+      if (!c) return;
+      const msg = { from: c.player.id, name: c.player.name, text, at: this.now() };
+      c.room.chat.push(msg);
+      if (c.room.chat.length > CHAT_HISTORY) c.room.chat.shift();
+      this.io.to(c.room.code).emit('chat:message', msg);
     });
     on('react:send', ({ emoji }) => {
       const c = this.ctx(socket);
@@ -161,7 +167,7 @@ export class RoomManager {
 
   // ───────────────────────── lobby ─────────────────────────
 
-  private createRoom(socket: IoSocket, name: string) {
+  private createRoom(socket: IoSocket, name: string, label?: string) {
     this.detach(socket);
     let code: string;
     do code = this.makeCode();
@@ -170,6 +176,8 @@ export class RoomManager {
     const now = this.now();
     const room: Room = {
       code,
+      label: label ?? `${name}'s table`,
+      chat: [],
       hostId: player.id,
       players: [player],
       settings: { ...DEFAULT_SETTINGS },
@@ -288,6 +296,13 @@ export class RoomManager {
     if (next) room.hostId = next.id;
   }
 
+  private setLabel(socket: IoSocket, label: string) {
+    const c = this.hostCtx(socket);
+    if (!c) return;
+    c.room.label = label;
+    this.broadcast(c.room);
+  }
+
   private updateSettings(socket: IoSocket, patch: Payload<'room:settings'>) {
     const c = this.hostCtx(socket);
     if (!c) return;
@@ -391,6 +406,9 @@ export class RoomManager {
       if (winner) winner.score += res.roundEnd.gained;
       const scores = Object.fromEntries(room.players.map((p) => [p.id, p.score]));
       room.lastRound = { ...res.roundEnd, scores };
+      // Chat only lives for the round it was sent in.
+      room.chat = [];
+      this.io.to(room.code).emit('chat:cleared');
       this.io.to(room.code).emit('game:roundOver', room.lastRound);
       const target = room.settings.targetScore;
       if (target === 0 || (winner && winner.score >= target)) {
@@ -599,6 +617,7 @@ export class RoomManager {
     socket.data = { roomCode: room.code, playerId: player.id };
     void socket.join(room.code);
     socket.emit('room:joined', { roomCode: room.code, playerId: player.id, token: player.token });
+    socket.emit('chat:history', room.chat);
   }
 
   private afterChange(room: Room) {

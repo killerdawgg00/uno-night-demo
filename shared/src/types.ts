@@ -144,6 +144,8 @@ export interface PublicPlayer {
 
 export interface RoomUpdate {
   code: string;
+  /** Table name chosen by the host. */
+  label: string;
   players: PublicPlayer[];
   hostId: string;
   settings: Settings;
@@ -154,6 +156,8 @@ export interface RoundResult {
   winnerId: string;
   /** Points left in each loser's hand. */
   points: Record<string, number>;
+  /** Cards each loser was left holding (revealed once the round is over). */
+  hands: Record<string, Card[]>;
   gained: number;
   scores: Record<string, number>;
 }
@@ -161,6 +165,15 @@ export interface RoundResult {
 export interface GameOverPayload {
   winnerId: string;
   scores: Record<string, number>;
+}
+
+/** What a join link / typed code shows before you join (GET /api/rooms/:code). */
+export interface RoomPreview {
+  code: string;
+  label: string;
+  players: number;
+  maxPlayers: number;
+  inGame: boolean;
 }
 
 export interface ChatMessage {

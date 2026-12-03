@@ -1,6 +1,7 @@
 import { COLOR_HEX, type Card } from '@uno/shared';
 
 const SIZES = {
+  xs: 'w-[1.6rem] h-[2.3rem] text-[0.8rem] rounded-[5px]',
   sm: 'w-10 h-14 text-lg rounded-md',
   md: 'w-16 h-[5.6rem] text-3xl rounded-lg',
   lg: 'w-20 h-28 text-4xl rounded-xl',
@@ -49,7 +50,7 @@ export default function CardFace({
   const sym = symbolFor(card.value);
   return (
     <div
-      className={`${SIZES[size]} relative flex shrink-0 items-center justify-center overflow-hidden border-[3px] border-white shadow-md transition ${
+      className={`${SIZES[size]} relative flex shrink-0 items-center justify-center overflow-hidden ${size === 'xs' ? 'border-[1.5px]' : 'border-[3px]'} border-white shadow-md transition ${
         dim ? 'brightness-50' : ''
       } ${raised ? '-translate-y-2 ring-2 ring-amber-300' : ''}`}
       style={{ background: bg }}
@@ -64,7 +65,7 @@ export default function CardFace({
       >
         {sym}
       </span>
-      <span className="absolute left-1 top-0.5 text-[0.45em] font-bold text-white">{sym}</span>
+      {size !== 'xs' && <span className="absolute left-1 top-0.5 text-[0.45em] font-bold text-white">{sym}</span>}
     </div>
   );
 }
